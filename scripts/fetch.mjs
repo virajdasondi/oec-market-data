@@ -1,4 +1,4 @@
-// Fetch FRED series via the public CSV endpoint (no API key) and write JSON files.
+// Fetch FRED series via the official FRED API (FRED_API_KEY secret), falling back to the public CSV endpoint, and write JSON files.
 const SERIES = [
   { id: 'DGS10',       slug: 'dgs10',            title: '10-Year U.S. Treasury Yield',                          daily: true  },
   { id: 'DFF',         slug: 'dff',              title: 'Federal Funds Effective Rate',                         daily: true  },
@@ -13,10 +13,21 @@ start.setFullYear(start.getFullYear() - 10);
 const cosd = start.toISOString().slice(0, 10);
 
 for (const s of SERIES) {
-  const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${s.id}&cosd=${cosd}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${s.id}: HTTP ${res.status}`);
-  const rows = (await res.text()).trim().split('\n').slice(1);
+  const key = process.env.FRED_API_KEY;
+  let rows;
+  if (key) {
+    // Official FRED API (key from the FRED_API_KEY Actions secret)
+    const api = `https://api.stlouisfed.org/fred/series/observations?series_id=${s.id}` +
+                `&observation_start=${cosd}&file_type=json&api_key=${key}`;
+    const res = await fetch(api);
+    if (!res.ok) throw new Error(`${s.id}: FRED API HTTP ${res.status}`);
+    rows = (await res.json()).observations.map(o => `${o.date},${o.value}`);
+  } else {
+    // Fallback: public CSV endpoint (no key)
+    const res = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${s.id}&cosd=${cosd}`);
+    if (!res.ok) throw new Error(`${s.id}: HTTP ${res.status}`);
+    rows = (await res.text()).trim().split('\n').slice(1);
+  }
   let obs = [];
   for (const row of rows) {
     const [date, raw] = row.split(',');

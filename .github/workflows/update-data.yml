@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 20
       - run: node scripts/fetch.mjs
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
